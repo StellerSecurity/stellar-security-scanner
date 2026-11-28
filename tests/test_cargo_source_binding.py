@@ -45,12 +45,23 @@ class CargoSourceBindingTests(unittest.TestCase):
         current = json.loads((Path(__file__).resolve().parents[1] / 'reviews/stellar-vpn-cargo-source-20261115.json').read_text())
         documented = json.loads((Path(__file__).resolve().parents[1] / 'reviews/stellar-vpn-workspace-doc-inputs-20261115.json').read_text())
         cfb = json.loads((Path(__file__).resolve().parents[1] / 'reviews/stellar-vpn-cfb-source-20261123.json').read_text())
+        vpn_054 = json.loads((Path(__file__).resolve().parents[1] / 'reviews/stellar-vpn-source-0.5.4-20261128.json').read_text())
         self.assertEqual(acquisition.CARGO_GRAPH_REVIEWS[:3], (evidence, current, documented))
         final = acquisition.CARGO_GRAPH_REVIEWS[-1]
-        self.assertEqual(final['id'], cfb['id'])
-        self.assertEqual(final['source_bindings'], {
+        cfb_review = next(review for review in acquisition.CARGO_GRAPH_REVIEWS if review['id'] == cfb['id'])
+        self.assertEqual(cfb_review['source_bindings'], {
             **documented['source_bindings'], **cfb['root_bindings'], **cfb['source_bindings']})
-        self.assertEqual(final['local_packages'], documented['local_packages'] + [cfb['local_package']])
+        self.assertEqual(cfb_review['local_packages'], documented['local_packages'] + [cfb['local_package']])
+        self.assertEqual(final['id'], vpn_054['id'])
+        self.assertEqual(final['source_bindings'], {
+            **cfb_review['source_bindings'], **vpn_054['changed_bindings']})
+        self.assertEqual(final['local_packages'], [
+            vpn_054['local_package_transition']['to']
+            if row == vpn_054['local_package_transition']['from'] else row
+            for row in cfb_review['local_packages']])
+        self.assertEqual(len(final['source_bindings']) - len(vpn_054['changed_bindings']),
+                         vpn_054['unchanged_binding_count'])
+        self.assertFalse(vpn_054['compiled_dependency_clearance'])
         self.assertEqual(set(current['source_bindings']) - set(evidence['source_bindings']), {
             'vendor/embed-resource-3.0.12/' + name for name in (
                 'Cargo.toml', 'LICENSE', 'stellar-patch.json', 'src/lib.rs',
@@ -63,7 +74,10 @@ class CargoSourceBindingTests(unittest.TestCase):
         self.assertIn('No compiled-code', evidence['scope'])
 
     def test_document_input_review_preserves_lock_packages_and_all_other_sources(self):
-        previous, corrected = acquisition.CARGO_GRAPH_REVIEWS[-3:-1]
+        previous = next(review for review in acquisition.CARGO_GRAPH_REVIEWS
+                        if review['id'] == 'stellar-vpn-0.5.1-source-graph-no-vswhom-20261115')
+        corrected = next(review for review in acquisition.CARGO_GRAPH_REVIEWS
+                         if review['id'] == 'stellar-vpn-0.5.1-workspace-doc-inputs-20261115')
         self.assertEqual(previous['local_packages'], corrected['local_packages'])
         before, after = previous['source_bindings'], corrected['source_bindings']
         self.assertEqual(set(before), set(after))

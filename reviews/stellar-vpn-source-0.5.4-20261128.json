@@ -1,0 +1,24 @@
+{
+  "id": "stellar-vpn-0.5.4-source-graph-20261128",
+  "repository": "StellerSecurity/Stellar.UI.Desktop.VPNapp",
+  "repository_id": 1111447739,
+  "base_review": "stellar-vpn-cfb-source-graph-20261123",
+  "source_commit": "426d28e041c4488675e90a839a22b68e99e0a011",
+  "local_package_transition": {
+    "from": ["stellar-vpn-desktop", "0.5.1"],
+    "to": ["stellar-vpn-desktop", "0.5.4"]
+  },
+  "changed_bindings": {
+    "Cargo.lock": "989aba957985a6b96a0394368910ada2f3db8d4aa10d7b29e2eefc6e80d1871a",
+    "src-tauri/Cargo.toml": "456351c9bb00face91ba475f3f2bd1df67b12c845fcba64308bba37dde7dddf8",
+    "vendor/glib-0.18.5/stellar-backport.json": "ab4717611ef9e1990586eb1eb0f6c2fe7443666fc8c424f69a64c10f7a20f07c"
+  },
+  "unchanged_binding_count": 152,
+  "linux_verification": {
+    "run": "https://github.com/StellerSecurity/Stellar.UI.Desktop.VPNapp/actions/runs/45879068461",
+    "commit": "d15dfab53619c623f8c5f11542a9132f4c8820f9",
+    "result": "Ubuntu 24.04 debug/release GLib regressions and offline cargo checks passed."
+  },
+  "compiled_dependency_clearance": false,
+  "scope": "Exact 0.5.4 source-graph delta binding; content, registry archive, advisory, malware and binary checks remain required."
+}
