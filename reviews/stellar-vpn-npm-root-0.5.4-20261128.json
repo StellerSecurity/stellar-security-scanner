@@ -1,0 +1,12 @@
+{
+  "id": "stellar-vpn-npm-root-0.5.4-20261128",
+  "repository": "StellerSecurity/Stellar.UI.Desktop.VPNapp",
+  "repository_id": 1111447739,
+  "version": "0.5.4",
+  "source_commit": "426d28e041c4488675e90a839a22b68e99e0a011",
+  "previous_review": "stellar-vpn-reviewed-esbuild-source-20261116",
+  "manifest_sha256": "5ad48fbb73d35bb417e994580f1168914a2f1c946c65d604528ea9f0e8ae5285",
+  "lock_sha256": "57d2d4772013e24beb1cc91160be37ba41bbb228ebab071448d8c9bfc5c0364b",
+  "transition": "Only the first-party root version changes from 0.5.1 to 0.5.4; all dependency declarations, lock records and reviewed local source bytes are unchanged.",
+  "compiled_dependency_clearance": false
+}

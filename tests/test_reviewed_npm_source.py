@@ -30,6 +30,16 @@ class PublishedReviewTests(unittest.TestCase):
         self.assertTrue(review['ordinary_runtime_vulnerability_checks_required'])
         self.assertFalse(review['native_executable_clearance'])
 
+    def test_published_054_root_binding_matches_policy(self):
+        path = Path(__file__).resolve().parents[1] / 'reviews/stellar-vpn-npm-root-0.5.4-20261128.json'
+        review = json.loads(path.read_text())
+        binding = acquisition.REVIEWED_NPM_ROOT_BINDINGS[-1]
+        for key in ('id', 'version', 'source_commit', 'previous_review', 'manifest_sha256',
+                    'lock_sha256', 'transition', 'compiled_dependency_clearance'):
+            self.assertEqual(review[key], binding[key])
+        self.assertEqual(review['repository'], acquisition.REVIEWED_NPM_SOURCE['repository'])
+        self.assertEqual(review['repository_id'], acquisition.REVIEWED_NPM_SOURCE['repository_id'])
+
 
 class ReviewedNpmSourceTests(unittest.TestCase):
     def setUp(self):
@@ -141,6 +151,19 @@ class ReviewedNpmSourceTests(unittest.TestCase):
         for name in ('package.json', 'package-lock.json'):
             with self.subTest(name=name), self.assertRaises(acquisition.AcquisitionError):
                 acquisition.reviewed_npm_source(self.context, dict(self.manifests, **{name: self.manifests[name] + b' '}))
+
+    def test_exact_alternate_root_binding_is_accepted_but_mixed_pair_is_rejected(self):
+        alternate = {'id': 'synthetic-root-0.5.4',
+                     'manifest_sha256': hashlib.sha256(b'new manifest').hexdigest(),
+                     'lock_sha256': hashlib.sha256(b'new lock').hexdigest()}
+        manifests = dict(self.manifests, **{'package.json': b'new manifest', 'package-lock.json': b'new lock'})
+        with patch.object(acquisition, 'REVIEWED_NPM_ROOT_BINDINGS', (alternate,)):
+            result = acquisition.reviewed_npm_source(self.context, manifests)
+            self.assertEqual(result['root_binding'], alternate['id'])
+            self.assertEqual(result['lock_sha256'], alternate['lock_sha256'])
+            with self.assertRaises(acquisition.AcquisitionError):
+                acquisition.reviewed_npm_source(
+                    self.context, dict(manifests, **{'package-lock.json': self.manifests['package-lock.json']}))
 
     def test_each_changed_source_member_fails(self):
         for name in self.source:

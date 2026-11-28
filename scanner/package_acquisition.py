@@ -1195,6 +1195,38 @@ CARGO_GRAPH_REVIEWS += ({
         **_CFB_SOURCE_BINDINGS},
 },)
 
+# Exact 0.5.4 release-version and reviewed Linux-evidence transition. The
+# complete 155-file source inventory remains byte-bound through the preceding
+# cfb review; only these three independently inspected records differ.
+_VPN_054_BASE_REVIEW = CARGO_GRAPH_REVIEWS[-1]
+CARGO_GRAPH_REVIEWS += ({
+    'id': 'stellar-vpn-0.5.4-source-graph-20261128',
+    'repository': _VPN_054_BASE_REVIEW['repository'],
+    'repository_id': _VPN_054_BASE_REVIEW['repository_id'],
+    'scope': ('Exact reviewed 0.5.4 source-graph binding. Registry archives, vendored source content, '
+              'advisory, malware and binary checks remain required; no compiled-code, installation or '
+              'execution clearance.'),
+    'evidence': {
+        'previous_review': _VPN_054_BASE_REVIEW['id'],
+        'source_commit': '426d28e041c4488675e90a839a22b68e99e0a011',
+        'transition': ('Change only stellar-vpn-desktop 0.5.1 to 0.5.4 in Cargo.lock and '
+                       'src-tauri/Cargo.toml, and record the successful reviewed native Linux run in '
+                       'the existing GLib provenance document. The remaining 152 bindings are unchanged.'),
+        'linux_verification_run': 'https://github.com/StellerSecurity/Stellar.UI.Desktop.VPNapp/actions/runs/45879068461',
+        'linux_verification_commit': 'd15dfab53619c623f8c5f11542a9132f4c8820f9',
+        'linux_verification_result': ('Ubuntu 24.04 debug/release GLib regressions and cargo checks passed '
+                                      'offline with the reviewed dependency closure.'),
+    },
+    'local_packages': [
+        ['stellar-vpn-desktop', '0.5.4'] if row == ['stellar-vpn-desktop', '0.5.1'] else row
+        for row in _VPN_054_BASE_REVIEW['local_packages']
+    ],
+    'source_bindings': {**_VPN_054_BASE_REVIEW['source_bindings'],
+        'Cargo.lock': '989aba957985a6b96a0394368910ada2f3db8d4aa10d7b29e2eefc6e80d1871a',
+        'src-tauri/Cargo.toml': '456351c9bb00face91ba475f3f2bd1df67b12c845fcba64308bba37dde7dddf8',
+        'vendor/glib-0.18.5/stellar-backport.json': 'ab4717611ef9e1990586eb1eb0f6c2fe7443666fc8c424f69a64c10f7a20f07c'},
+},)
+
 
 def reviewed_cargo_graph(bundle, manifests):
     if not isinstance(bundle, dict):
@@ -1326,6 +1358,20 @@ REVIEWED_NPM_SOURCE = {'id': 'stellar-vpn-reviewed-esbuild-source-20261116',
          'integrity': 'sha512-Be9x0pnFS91wtAslz0fx3HnLbqQuV4EF2XLemwjz8BGqLjMrw9tCzu7vIuWgpjCEsMQgMtZ1FIWHJxX95ZwBkw=='},
      'upstream_archive_sha256': '8fd2e64dfeaa6334a683ce198e4b6487df44c63f02f3b7843339300b3e5f459a'}}
 
+# Root-only version transition. The reviewed esbuild and Rollup source corpora,
+# public upstream coordinates and runtime-advisory requirements are unchanged.
+REVIEWED_NPM_ROOT_BINDINGS = ({
+    'id': 'stellar-vpn-npm-root-0.5.4-20261128',
+    'version': '0.5.4',
+    'source_commit': '426d28e041c4488675e90a839a22b68e99e0a011',
+    'previous_review': REVIEWED_NPM_SOURCE['id'],
+    'manifest_sha256': '5ad48fbb73d35bb417e994580f1168914a2f1c946c65d604528ea9f0e8ae5285',
+    'lock_sha256': '57d2d4772013e24beb1cc91160be37ba41bbb228ebab071448d8c9bfc5c0364b',
+    'transition': ('Only the first-party root version changes from 0.5.1 to 0.5.4; all dependency '
+                   'declarations, lock records and reviewed local source bytes are unchanged.'),
+    'compiled_dependency_clearance': False,
+},)
+
 
 def reviewed_npm_source(context, manifests):
     """Bind only the exact public desktop source fork, never arbitrary file deps."""
@@ -1339,11 +1385,19 @@ def reviewed_npm_source(context, manifests):
     expected = {review['prefix'] + name for name in review['files']}
     if present != expected:
         _fail('reviewed-local-npm-source-inventory-drift')
-    for name, expected_sha in (('package.json', review['manifest_sha256']),
-                               ('package-lock.json', review['lock_sha256'])):
+    root = []
+    for name in ('package.json', 'package-lock.json'):
         raw = manifests.get(name)
-        if not isinstance(raw, bytes) or hashlib.sha256(raw).hexdigest() != expected_sha:
+        if not isinstance(raw, bytes):
             _fail('reviewed-local-npm-root-binding-drift')
+        root.append(hashlib.sha256(raw).hexdigest())
+    root_bindings = ({'id': review['id'], 'manifest_sha256': review['manifest_sha256'],
+                      'lock_sha256': review['lock_sha256']},) + REVIEWED_NPM_ROOT_BINDINGS
+    matches = [binding for binding in root_bindings
+               if root == [binding['manifest_sha256'], binding['lock_sha256']]]
+    if len(matches) != 1:
+        _fail('reviewed-local-npm-root-binding-drift')
+    root_binding = matches[0]
     for name, item in review['files'].items():
         raw = manifests[review['prefix'] + name]
         if not isinstance(raw, bytes) or len(raw) != item['bytes'] or hashlib.sha256(raw).hexdigest() != item['sha256']:
@@ -1397,7 +1451,7 @@ def reviewed_npm_source(context, manifests):
     if rollup_result is not None:
         source_hashes.update({'rollup/' + name: item['sha256'] for name, item in rollup_result['files'].items()})
         source_hashes['rollup/stellar-patch.json'] = rollup['patch_sha256']
-    return dict(id=review['id'], lock_sha256=review['lock_sha256'],
+    return dict(id=review['id'], root_binding=root_binding['id'], lock_sha256=root[1],
                 local_package=['esbuild', '0.28.1-stellar.1'], source_prefix=review['prefix'],
                 source_files_sha256=source_hashes, rollup=rollup_result,
                 upstream_advisory_coordinate=['npm', 'esbuild', '0.28.1'],
@@ -1466,10 +1520,12 @@ def plan_packages(lockpath, raw, *, composer_manifest=None, cargo_local_packages
         lock = _json(raw, LIMITS['lock_bytes'])
         count = 0
         if filename in ('package-lock.json', 'npm-shrinkwrap.json'):
+            approved_locks = {REVIEWED_NPM_SOURCE['lock_sha256'],
+                              *(binding['lock_sha256'] for binding in REVIEWED_NPM_ROOT_BINDINGS)}
             contained = (str(lockpath) == 'package-lock.json' and isinstance(npm_source_review, dict)
                          and npm_source_review.get('id') == REVIEWED_NPM_SOURCE['id']
-                         and npm_source_review.get('lock_sha256') == REVIEWED_NPM_SOURCE['lock_sha256']
-                         and hashlib.sha256(raw).hexdigest() == REVIEWED_NPM_SOURCE['lock_sha256'])
+                         and npm_source_review.get('lock_sha256') in approved_locks
+                         and hashlib.sha256(raw).hexdigest() == npm_source_review.get('lock_sha256'))
             if npm_source_review is not None and not contained:
                 _fail('reviewed-local-npm-plan-binding-drift')
             if contained:
