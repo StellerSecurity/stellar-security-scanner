@@ -315,7 +315,7 @@ def composer_binding_matches(version, requirement):
         exact = composer_exact_version(clause)
         if exact is not None and actual == exact:
             return True
-        match = re.fullmatch(r'\^([1-9][0-9]*)\.([0-9]+)(?:\.([0-9]+))?', clause)
+        match = re.fullmatch(r'\^([1-9][0-9]*)(?:\.([0-9]+)(?:\.([0-9]+))?)?', clause)
         if match:
             lower = tuple(int(x or 0) for x in match.groups())
             if lower <= actual < (lower[0] + 1, 0, 0):
