@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "stellar-vpn-esbuild-go-1.26.12",
+  "repository": "StellerSecurity/Stellar.UI.Desktop.VPNapp",
+  "repository_id": 1111447739,
+  "go_source_commit": "2bab7dd73239631ce4e03c3bc847163ac9c931e9",
+  "go_source_sha256": "7ba849c2d7d0c485c79be44670a3693106e6c16adb373d8d50f92f5bd1003c01",
+  "independent_reproduction": "https://github.com/StellerSecurity/Stellar.UI.Desktop.VPNapp/actions/runs/52868486282",
+  "go_version": "1.26.12",
+  "files": {
+    "binary-review.json": {
+      "bytes": 887,
+      "sha256": "c7324a1c7fd053155d98329a5aa6da0ffd8b6407768f584dab191042b923fb57"
+    },
+    "stellar-patch.json": {
+      "bytes": 624,
+      "sha256": "636842cb722328d936b115264c55f7538d88a25673b5f93c8b9a0e8be2633e8a"
+    }
+  },
+  "scope": "All six runtime outputs match on macOS and Linux. Select the patched Go advisory scope only for this exact two-file transition and the existing reviewed source and lockfiles. The previous bytes continue to undergo Go 1.26.11 advisory checks.",
+  "native_executable_clearance": false
+}

@@ -749,8 +749,9 @@ def inspect(root, source_sha, acquisition, content, fetch=None, limits=None, man
             if advisories is None or not hasattr(advisories, 'check_reviewed_esbuild_runtime'):
                 gap('dependencies', 'reviewed-runtime-advisory-check-unavailable')
             else:
-                runtime_advisory = advisories.check_reviewed_esbuild_runtime(request=bounded_advisory_request)
                 expected_coordinates = [npm_source_review['upstream_advisory_coordinate']] + npm_source_review['required_runtime_advisory_coordinates']
+                runtime_advisory = advisories.check_reviewed_esbuild_runtime(
+                    request=bounded_advisory_request, expected_coordinates=expected_coordinates)
                 if (not isinstance(runtime_advisory, dict) or runtime_advisory.get('complete') is not True
                         or runtime_advisory.get('gaps') != [] or runtime_advisory.get('coordinates') != expected_coordinates
                         or runtime_advisory.get('advisory_module_sha256') != sha256(Path(advisories.__file__).read_bytes())

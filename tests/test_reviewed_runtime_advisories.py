@@ -53,10 +53,21 @@ class ReviewedRuntimeTests(unittest.TestCase):
         self.assertEqual(result['vulnerable'][0]['version'], '0.28.1')
 
     def test_arbitrary_go_coordinates_never_leave_the_broker(self):
-        for name, version in [('private/module', '1.26.11'), ('stdlib', '1.26.12'), ('golang.org/x/sys', '0.43.0')]:
+        for name, version in [('private/module', '1.26.11'), ('stdlib', '1.26.13'), ('golang.org/x/sys', '0.43.0')]:
             with self.subTest(name=name, version=version), self.assertRaises(advisory.AdvisoryError):
                 advisory.approved_endpoint('POST', advisory.OSV_SINGLE,
                     dict(package=dict(ecosystem='Go', name=name), version=version))
+
+    def test_rebuilt_runtime_checks_patched_go_and_same_upstreams(self):
+        request, calls = self.transport()
+        coordinates = [['npm', 'esbuild', '0.28.1'], ['Go', 'stdlib', '1.26.12'], ['Go', 'golang.org/x/sys', '0.44.0']]
+        result = advisory.check_reviewed_esbuild_runtime(request, expected_coordinates=coordinates)
+        self.assertTrue(result['complete'], result['gaps'])
+        self.assertEqual(result['coordinates'], coordinates)
+        self.assertEqual([row[2]['version'] for row in calls if row[0] == 'POST'], ['0.28.1', '1.26.12', '0.44.0'])
+        coordinates[1][-1] = '1.26.13'
+        with self.assertRaises(advisory.AdvisoryError):
+            advisory.check_reviewed_esbuild_runtime(request, expected_coordinates=coordinates)
 
     def test_general_reviewed_github_queries_remain_forbidden(self):
         query = advisory.reviewed_runtime_github_query(advisory.REVIEWED_ESBUILD_RUNTIME[0])

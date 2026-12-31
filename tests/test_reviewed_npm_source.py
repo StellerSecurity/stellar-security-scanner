@@ -40,6 +40,13 @@ class PublishedReviewTests(unittest.TestCase):
         self.assertEqual(review['repository'], acquisition.REVIEWED_NPM_SOURCE['repository'])
         self.assertEqual(review['repository_id'], acquisition.REVIEWED_NPM_SOURCE['repository_id'])
 
+    def test_published_patched_go_binding_matches_policy(self):
+        path = Path(__file__).resolve().parents[1] / 'reviews/stellar-vpn-esbuild-go-1.26.12.json'
+        result = json.loads(path.read_text())
+        for key, value in acquisition.REVIEWED_ESBUILD_GO_TRANSITION.items():
+            self.assertEqual(result[key], value)
+        self.assertFalse(result['native_executable_clearance'])
+
 
 class ReviewedNpmSourceTests(unittest.TestCase):
     def setUp(self):
@@ -76,6 +83,25 @@ class ReviewedNpmSourceTests(unittest.TestCase):
         self.assertTrue(result['runtime_advisory_review_required'])
         self.assertFalse(result['native_executable_clearance'])
         self.assertEqual(len(result['source_files_sha256']), 7)
+
+    def test_patched_go_scope_requires_both_exact_runtime_files(self):
+        self.assertIn(['Go', 'stdlib', '1.26.11'], self.review()['required_runtime_advisory_coordinates'])
+        names = ('binary-review.json', 'stellar-patch.json')
+        changed = {name: ('updated ' + name).encode() for name in names}
+        transition = dict(acquisition.REVIEWED_ESBUILD_GO_TRANSITION, files={
+            name: dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest()) for name, data in changed.items()
+        })
+        with patch.object(acquisition, 'REVIEWED_ESBUILD_GO_TRANSITION', transition):
+            self.manifests[self.prefix + names[0]] = changed[names[0]]
+            with self.assertRaises(acquisition.AcquisitionError):
+                self.review()
+            self.manifests[self.prefix + names[1]] = changed[names[1]]
+            result = self.review()
+            self.assertIn(['Go', 'stdlib', '1.26.12'], result['required_runtime_advisory_coordinates'])
+            self.assertFalse(result['native_executable_clearance'])
+            self.manifests[self.prefix + 'lib/main.js'] += b'changed'
+            with self.assertRaises(acquisition.AcquisitionError):
+                self.review()
 
     def test_exact_local_graph_still_plans_published_upstream_archive(self):
         result = acquisition.plan_packages('package-lock.json', self.manifests['package-lock.json'],
@@ -225,8 +251,8 @@ class ReviewedNpmSourceTests(unittest.TestCase):
 
     def test_known_runtime_vulnerability_blocks_source_fork(self):
         original = advisories.check_reviewed_esbuild_runtime
-        def vulnerable(request):
-            result = original(request)
+        def vulnerable(request, expected_coordinates):
+            result = original(request, expected_coordinates=expected_coordinates)
             result['vulnerable'] = [dict(ecosystem='Go', name='stdlib', version='1.26.11', id='GO-2099-1234')]
             return result
         result = self.inspect_source(vulnerable)
@@ -235,8 +261,8 @@ class ReviewedNpmSourceTests(unittest.TestCase):
 
     def test_incomplete_runtime_lookup_is_not_source_clearance(self):
         original = advisories.check_reviewed_esbuild_runtime
-        def incomplete(request):
-            result = original(request)
+        def incomplete(request, expected_coordinates):
+            result = original(request, expected_coordinates=expected_coordinates)
             result['complete'] = False
             result['gaps'] = [dict(reason='advisory-http-503')]
             return result
