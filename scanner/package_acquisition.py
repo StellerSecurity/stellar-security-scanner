@@ -1372,6 +1372,17 @@ REVIEWED_NPM_ROOT_BINDINGS = ({
     'compiled_dependency_clearance': False,
 },)
 
+# The old source fork remains bound to its vulnerable Go version. Only these
+# two exactly reproduced provenance files can select the newer advisory scope.
+REVIEWED_ESBUILD_GO_TRANSITION = {
+    'id': 'stellar-vpn-esbuild-go-1.26.12',
+    'go_version': '1.26.12',
+    'files': {
+        'binary-review.json': {'bytes': 887, 'sha256': 'c7324a1c7fd053155d98329a5aa6da0ffd8b6407768f584dab191042b923fb57'},
+        'stellar-patch.json': {'bytes': 624, 'sha256': '636842cb722328d936b115264c55f7538d88a25673b5f93c8b9a0e8be2633e8a'},
+    },
+}
+
 
 def reviewed_npm_source(context, manifests):
     """Bind only the exact public desktop source fork, never arbitrary file deps."""
@@ -1398,10 +1409,19 @@ def reviewed_npm_source(context, manifests):
     if len(matches) != 1:
         _fail('reviewed-local-npm-root-binding-drift')
     root_binding = matches[0]
-    for name, item in review['files'].items():
+    actual_files = {}
+    for name in review['files']:
         raw = manifests[review['prefix'] + name]
-        if not isinstance(raw, bytes) or len(raw) != item['bytes'] or hashlib.sha256(raw).hexdigest() != item['sha256']:
+        if not isinstance(raw, bytes):
             _fail('reviewed-local-npm-source-identity-drift')
+        actual_files[name] = {'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
+    transition = REVIEWED_ESBUILD_GO_TRANSITION
+    if actual_files == review['files']:
+        go_version = '1.26.11'
+    elif actual_files == {**review['files'], **transition['files']}:
+        go_version = transition['go_version']
+    else:
+        _fail('reviewed-local-npm-source-identity-drift')
     manifest = _json(manifests[review['prefix'] + 'package.json'], LIMITS['lock_bytes'])
     if ((manifest.get('name'), manifest.get('version')) != ('esbuild', '0.28.1-stellar.1')
             or manifest.get('private') is not True
@@ -1447,7 +1467,7 @@ def reviewed_npm_source(context, manifests):
             _fail('reviewed-local-npm-source-execution-metadata')
         rollup_result = dict(prefix=rollup['prefix'], files=files,
                              local_package=['rollup', '4.65.1-stellar.1'])
-    source_hashes = {name: item['sha256'] for name, item in review['files'].items()}
+    source_hashes = {name: item['sha256'] for name, item in actual_files.items()}
     if rollup_result is not None:
         source_hashes.update({'rollup/' + name: item['sha256'] for name, item in rollup_result['files'].items()})
         source_hashes['rollup/stellar-patch.json'] = rollup['patch_sha256']
@@ -1455,7 +1475,7 @@ def reviewed_npm_source(context, manifests):
                 local_package=['esbuild', '0.28.1-stellar.1'], source_prefix=review['prefix'],
                 source_files_sha256=source_hashes, rollup=rollup_result,
                 upstream_advisory_coordinate=['npm', 'esbuild', '0.28.1'],
-                required_runtime_advisory_coordinates=[['Go', 'stdlib', '1.26.11'], ['Go', 'golang.org/x/sys', '0.44.0']],
+                required_runtime_advisory_coordinates=[['Go', 'stdlib', go_version], ['Go', 'golang.org/x/sys', '0.44.0']],
                 runtime_advisory_review_required=True, native_executable_clearance=False)
 
 def plan_packages(lockpath, raw, *, composer_manifest=None, cargo_local_packages=None, npm_source_review=None):
