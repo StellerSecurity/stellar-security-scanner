@@ -27,6 +27,25 @@ class ComposerBindings(unittest.TestCase):
     def test_or_and_caret_boundaries(self):
         for version,requirement,expected in [('12.1.0','^11.0|^12.0',True),('12.1.0','^12.2',False),('13.0.0','^12.0',False),('0.2.0','^0.1',False),('12.1.0-dev','^12.0',False),('12.1.0','>=12',False)]:
             self.assertEqual(expected,guard.composer_binding_matches(version,requirement))
+    def test_major_only_caret_replacement_bindings(self):
+        provider = {
+            'name': 'laravel/framework',
+            'replace': {
+                'illuminate/filesystem': 'self.version',
+                'illuminate/support': 'self.version',
+            },
+        }
+        consumer = {
+            'name': 'azure-oss/storage-blob-laravel',
+            'require': {'illuminate/filesystem': '^10|^11', 'illuminate/support': '^10|^11'},
+        }
+        for version, expected_gaps in [('v10.48.23', 0), ('11.0.0', 0), ('9.99.0', 2),
+                                       ('12.0.0', 2), ('10.0.0-dev', 2)]:
+            with self.subTest(version=version):
+                gaps = []
+                lock = {'packages': [dict(provider, version=version), consumer]}
+                guard.check_composer_graph('composer.lock', {}, lock, lambda *args: gaps.append(args))
+                self.assertEqual(expected_gaps, len(gaps))
     def test_forged_alias_rejected_before_archive(self):
         import json
         ref='a'*40
